@@ -341,10 +341,19 @@ def request_messages(messages, collected_fields):
     """
     Build the payload sent to Qwen: system prompt, a state line, then history.
 
-    The state line matters because history gets trimmed, and because a small
+    The state line matters because history gets windowed, and because a small
     model forgets what it already collected. It is also what stops Qwen from
     re-asking a field the user already answered.
     """
+    history = messages[1:]
+
+    if len(history) > MAX_HISTORY_MESSAGES:
+        history = history[-MAX_HISTORY_MESSAGES:]
+
+        # Never start the kept history with an assistant message.
+        while history and history[0]["role"] != "user":
+            history.pop(0)
+
     state = {
         "role": "system",
         "content": (
@@ -353,7 +362,7 @@ def request_messages(messages, collected_fields):
             + ". Ask only about fields that are still null."
         ),
     }
-    return [messages[0], state] + messages[1:]
+    return [messages[0], state] + history
 
 
 def ask_qwen(messages, collected_fields):
@@ -510,9 +519,17 @@ def apply_extraction(collected_fields, data):
     for field in FIELDS:
         value = task.get(field)
 
-        if field in {"title", "description"}:
+        if field == "title":
             if isinstance(value, str) and value.strip():
                 collected_fields[field] = value.strip()
+
+        elif field == "description":
+            if isinstance(value, str):
+                if value.strip():
+                    collected_fields[field] = value.strip()
+                elif value == "":
+                    # The model reports a declined description as "".
+                    collected_fields[field] = ""
 
         elif field == "priority":
             normalized = normalize_priority(value)
@@ -717,26 +734,101 @@ def create_task(task_data):
 # ---------------------------------------------------------------------------
 
 
-def trim_history(messages):
-    """Keep the system prompt plus the most recent turns."""
-    system_message, rest = messages[0], messages[1:]
+# ---------------------------------------------------------------------------
+# One conversation turn, shared by the terminal app and the Django service
+# ---------------------------------------------------------------------------
 
-    if len(rest) <= MAX_HISTORY_MESSAGES:
-        return
 
-    rest = rest[-MAX_HISTORY_MESSAGES:]
+def empty_collected_fields():
+    return {field: None for field in FIELDS}
 
-    # Never start the kept history with an assistant message.
-    while rest and rest[0]["role"] != "user":
-        rest.pop(0)
 
-    messages[:] = [system_message] + rest
+def pending_field_from_messages(messages, collected_fields):
+    """Work out which field the assistant last asked about."""
+    for message in reversed(messages):
+        if message["role"] != "assistant":
+            continue
+
+        lowered = message["content"].lower()
+
+        for field in ASK_ORDER:
+            if collected_fields.get(field) is not None:
+                continue
+            if any(keyword in lowered for keyword in FIELD_KEYWORDS[field]):
+                return field
+
+        return None
+
+    return None
+
+
+def process_turn(collected_fields, messages, user_message):
+    """
+    Run one assistant turn without printing anything.
+
+    messages is the full history and is mutated: the user message and the
+    assistant reply are appended. Raises OllamaError when the model is
+    unusable. Returns {"reply": str, "problems": [str], "complete": bool}.
+    """
+    pending_field = pending_field_from_messages(messages, collected_fields)
+    first_turn = not any(message["role"] == "user" for message in messages)
+
+    # A skipped description is deterministic, no model call needed.
+    if pending_field == "description" and user_message.lower() in SKIP_WORDS:
+        collected_fields["description"] = ""
+        messages.append({"role": "user", "content": user_message})
+        reply = "No description then."
+        messages.append({"role": "assistant", "content": reply})
+        return {
+            "reply": reply,
+            "problems": [],
+            "complete": not missing_fields(collected_fields),
+        }
+
+    messages.append({"role": "user", "content": user_message})
+
+    data = ask_qwen(messages, collected_fields)
+
+    problems = apply_extraction(collected_fields, data)
+    reply = str(data.get("message") or "").strip()
+    action = str(data.get("action") or "ask").strip().lower()
+
+    # Safety nets for the small model: never let a field we just asked about
+    # stay empty, and never stall waiting for a title.
+    if pending_field:
+        apply_direct_answer(collected_fields, pending_field, user_message)
+
+    if first_turn and collected_fields["title"] is None:
+        derived = derive_title(user_message)
+        if derived:
+            collected_fields["title"] = derived
+            if DEBUG:
+                print(f"[debug] derived title: {derived}")
+
+    missing = missing_fields(collected_fields)
+
+    if DEBUG and action == "create_task" and missing:
+        print(f"[debug] create_task refused, still missing: {missing}")
+
+    if not missing:
+        reply = reply or "All set."
+        messages.append({"role": "assistant", "content": reply})
+        return {"reply": reply, "problems": problems, "complete": True}
+
+    field = next_missing_field(collected_fields)
+    question = choose_question(reply, field)
+
+    if field == pending_field and field in RETRY_HINTS:
+        question = f"{RETRY_HINTS[field]} {question}"
+
+    messages.append({"role": "assistant", "content": question})
+
+    return {"reply": question, "problems": problems, "complete": False}
 
 
 def main():
-    collected_fields = {field: None for field in FIELDS}
+    collected_fields = empty_collected_fields()
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-    pending_field = None
     turns = 0
 
     print("Assistant: Welcome to Mini Trello!")
@@ -764,92 +856,43 @@ def main():
             print("Assistant: Bye. Nothing was created.")
             return
 
-        # A skipped description is deterministic, no model call needed. The
-        # turn still falls through so a now-complete task is created at once.
-        if pending_field == "description" and user_message.lower() in SKIP_WORDS:
-            collected_fields["description"] = ""
-            messages.append({"role": "user", "content": user_message})
-            messages.append({"role": "assistant", "content": "No description then."})
-            pending_field = None
-            print("\nAssistant: No description then.")
-            reply, action = "", "create_task"
-        else:
-            turns += 1
-
-            # The bug fix: the user's message and the assistant's reply both
-            # stay in history, so Qwen can see what it already asked.
-            messages.append({"role": "user", "content": user_message})
-            trim_history(messages)
-
-            print("Assistant is thinking...", end="\r", flush=True)
-            try:
-                data = ask_qwen(messages, collected_fields)
-            except OllamaError as exc:
-                print(" " * 32, end="\r", flush=True)
-                print(f"\nAssistant: Sorry - {exc}")
-                continue
+        print("Assistant is thinking...", end="\r", flush=True)
+        try:
+            result = process_turn(collected_fields, messages, user_message)
+        except OllamaError as exc:
             print(" " * 32, end="\r", flush=True)
+            print(f"\nAssistant: Sorry - {exc}")
+            continue
+        print(" " * 32, end="\r", flush=True)
 
-            problems = apply_extraction(collected_fields, data)
-            reply = str(data.get("message") or "").strip()
-            action = str(data.get("action") or "ask").strip().lower()
+        turns += 1
 
-            for problem in problems:
-                print(f"\nAssistant: {problem}")
+        for problem in result["problems"]:
+            print(f"\nAssistant: {problem}")
 
-            # Safety nets for the small model: never let a field we just asked
-            # about stay empty, and never stall waiting for a title.
-            if pending_field:
-                apply_direct_answer(collected_fields, pending_field, user_message)
+        if not result["complete"]:
+            print(f"\nAssistant: {result['reply']}")
+            continue
 
-            if turns == 1 and collected_fields["title"] is None:
-                derived = derive_title(user_message)
-                if derived:
-                    collected_fields["title"] = derived
-                    if DEBUG:
-                        print(f"[debug] derived title: {derived}")
+        task, errors = create_task(collected_fields)
 
-        missing = missing_fields(collected_fields)
-
-        # Qwen may only ask to create a task; Python approves it.
-        if action == "create_task" and missing:
-            if DEBUG:
-                print(f"[debug] create_task refused, still missing: {missing}")
-
-        if not missing:
-            task, errors = create_task(collected_fields)
-
-            if not errors:
-                print(f"\nAssistant: {reply or 'Task created.'}")
-                messages.append(
-                    {"role": "assistant", "content": reply or "Task created."}
-                )
-                print("\nFINAL TASK INFORMATION")
-                print(json.dumps(task, indent=4))
-                return
-
-            for error in errors:
-                print(f"\nAssistant: {error}")
-
-            # Reject a bad due date so the user is asked for a new one.
-            if any("due date" in error.lower() for error in errors):
-                collected_fields["dueDate"] = None
-
-            missing = missing_fields(collected_fields)
-
-        field = next_missing_field(collected_fields)
-        if field is None:
-            print("\nAssistant: Something went wrong building the task. Let's start over.")
+        if not errors:
+            print(f"\nAssistant: {result['reply']}")
+            print("\nFINAL TASK INFORMATION")
+            print(json.dumps(task, indent=4))
             return
 
-        question = choose_question(reply, field)
+        for error in errors:
+            print(f"\nAssistant: {error}")
 
-        if field == pending_field and field in RETRY_HINTS:
-            print(f"\nAssistant: {RETRY_HINTS[field]}")
+        # Reject a bad due date so the user is asked for a new one.
+        if any("due date" in error.lower() for error in errors):
+            collected_fields["dueDate"] = None
 
+        field = next_missing_field(collected_fields)
+        question = FALLBACK_QUESTIONS[field]
         print(f"\nAssistant: {question}")
         messages.append({"role": "assistant", "content": question})
-        pending_field = field
 
     print("\nAssistant: We seem to be going in circles. Let's start a new task.")
 

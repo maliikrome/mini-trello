@@ -1,210 +1,508 @@
-*{
+
+/* =========================================
+   1. GLOBAL STYLES
+========================================= */
+
+* {
     box-sizing: border-box;
-     
-}
-dialog{
-    border:none;
-    border-radius: 8px;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.2);
-
-    margin:auto;
-    inset:0;
-}
-.header{
-    background-color: #0079bf;
-    color: white;
-    padding: 20px;
-    display: flex;
-    gap: 10px;
-    flex-direction: column;
-    align-items: center;
-}
-.add-task-btn{
-    background-color:#0079bf;
-    color:white;
-    border:none;
-    padding : 10px 20px;
-}
-#dialog{
-    width: 400px;
-    border: 2px solid #333;
-    border-radius: 8px;
-    padding: 20px;
-    background-color: #fff;
-}
-.add-task-btn:hover{
-    background-color:#005a8c;
-    border-radius:5px;
-}
-.board{
-    display:flex;
-    gap:50px;
-
-}
-.column{
-    display: flex;
-    flex-direction: column;
-    background-color: #f4f4f4;
-    border-radius: 5px;
-    padding: 10px;
-    width: 350px;
-}
-#card{
-    display: flex;
-    flex-direction: column;
-    background-color: white;
-    padding: 16px;
-    border-radius: 10px;
-    border: 1px solid #314068;
-    margin-bottom: 12px;
-    cursor: pointer;
-
-}
-.column-header{
-    display:flex;
-    flex-direction:column;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 10px;
-}
-#task-title{
-    font-size: 18px;
-    margin-bottom: 12px;
-}
-#task-description{
-    font-size: 14px;
-    color: #626f86;
-}
-#task-details{
-    display: flex;
-    gap:10px;
-    margin-bottom: 12px;
-}
-#task-priority,
-#task-category {
-    padding: 5px 9px;
-    border-radius: 5px;
-    background-color: #ebecf0;
-    font-size: 12px;
-}
-#due-date {
-    font-size: 13px;
-    color: #626f86;
-}
-#task-form{
-    display:flex;
-    flex-direction:column;
-    gap: 15px;
-}
-.tab{
-    display:flex;
-    flex-direction:column;
-    max-width: 100%;
-}
-.priority-category-box{
-    display:flex;
-    flex-direction:row;
-    gap: 19px;
-}
-.input-fields{
-    width: 100%;
-    height: 28px;
-}
-#task-description{
-    width: 100%;
-    height: 50px;
-}
-.stratum{
-    width: 168px;
-    height: 27px;
+    margin: 0;
+    padding: 0;
 }
 
-.form-buttons{
-    display:flex;
+:root {
+    --primary: #635bdb;
+    --primary-dark: #5048c7;
+    --primary-light: #eeedff;
+
+    --background: #f6f7fc;
+    --surface: #ffffff;
+
+    --text-main: #252641;
+    --text-secondary: #777991;
+
+    --border: #e9eaf2;
+
+    --todo-color: #6478db;
+    --progress-color: #e5a23b;
+    --done-color: #39a77d;
+
+    --shadow: 0 4px 18px rgba(35, 38, 80, 0.06);
+}
+
+body {
+    font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+    background-color: var(--background);
+    color: var(--text-main);
+    min-height: 100vh;
+}
+
+
+/* =========================================
+   2. HEADER
+========================================= */
+
+.header {
+    background: var(--surface);
+    color: var(--text-main);
+    padding: 24px 5%;
+    display: flex;
     flex-direction: row;
+    align-items: center;
     justify-content: space-between;
+    gap: 20px;
+    border-bottom: 1px solid var(--border);
 }
-.cancel-button{
-    width: 135px;
-    height: 36px;
-    border-radius: 10px;
-    background-color: white;
-    color: black;
+
+.header h1 {
+    font-size: 27px;
+    font-weight: 750;
+    letter-spacing: -0.8px;
 }
-.save-button{
-    width: 135px;
-    height: 36px;
-    border-radius: 10px;
-    background-color: rgb(64, 64, 173);
-    color: white;
+
+.header p {
+    color: var(--text-secondary);
+    font-size: 14px;
+    margin-top: 5px;
 }
-.delete-task-btn {
-    background-color: #e74c3c;
+
+
+/* =========================================
+   3. BUTTONS
+========================================= */
+
+button {
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.add-task-btn {
+    background-color: var(--primary);
     color: white;
     border: none;
-    padding: 8px 12px;
-    border-radius: 5px;
+    padding: 12px 21px;
+    border-radius: 10px;
+    font-size: 14px;
+    box-shadow: 0 4px 10px rgba(99, 91, 219, 0.2);
+}
+
+.add-task-btn:hover {
+    background-color: var(--primary-dark);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px rgba(99, 91, 219, 0.25);
+}
+
+
+/* =========================================
+   4. KANBAN BOARD
+========================================= */
+
+.board {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    padding: 35px 5%;
+    width: 100%;
+    overflow-x: auto;
+}
+
+.column {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 280px;
+    max-width: 420px;
+    background-color: #eff0f8;
+    border-radius: 15px;
+    padding: 17px;
+    min-height: 350px;
+}
+
+.column-header {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 18px;
+    padding: 3px 2px;
+}
+
+.column-header h2,
+.column-header h3 {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.count {
+    background-color: white;
+    color: var(--text-secondary);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+
+/* =========================================
+   5. TASK CARDS
+========================================= */
+
+.task-card,
+#card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background-color: var(--surface);
+    padding: 18px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    margin-bottom: 13px;
     cursor: pointer;
-    margin-top: 10px;
+    box-shadow: var(--shadow);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.task-card:hover,
+#card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 22px rgba(35, 38, 80, 0.10);
+    border-color: #d8d5ff;
+}
+
+.task-card .task-title {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--text-main);
+}
+
+.task-card .task-description {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+#task-details,
+.task-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.task-card .task-priority,
+.task-card .task-category {
+    display: inline-block;
+    width: fit-content;
+    padding: 5px 9px;
+    border-radius: 6px;
+    background-color: var(--primary-light);
+    color: var(--primary-dark);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.task-card .due-date {
+    color: var(--text-secondary);
+    font-size: 12px;
+    margin-top: 3px;
+}
+
+
+/* =========================================
+   6. DELETE BUTTON
+========================================= */
+
+.delete-task-btn {
+    background-color: #fff0f0;
+    color: #dc5555;
+    border: none;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    margin-top: 5px;
 }
 
 .delete-task-btn:hover {
-    background-color: #c0392b;
+    background-color: #dc5555;
+    color: white;
 }
-/* Comments section */
+
+
+/* =========================================
+   7. TASK DIALOG
+========================================= */
+
+dialog {
+    border: none;
+    border-radius: 18px;
+    box-shadow: 0 20px 70px rgba(20, 22, 50, 0.2);
+    margin: auto;
+    inset: 0;
+    background-color: white;
+    color: var(--text-main);
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+dialog::backdrop {
+    background-color: rgba(27, 28, 55, 0.48);
+    backdrop-filter: blur(3px);
+}
+
+#dialog {
+    width: min(540px, calc(100% - 30px));
+    padding: 28px;
+    border-radius: 18px;
+}
+
+#dialog-title {
+    font-size: 23px;
+    font-weight: 750;
+    margin-bottom: 23px;
+    color: var(--text-main);
+}
+
+
+/* =========================================
+   8. FORM
+========================================= */
+
+#task-form {
+    display: flex;
+    flex-direction: column;
+    gap: 17px;
+}
+
+.tab {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: 100%;
+}
+
+.tab label {
+    font-size: 13px;
+    font-weight: 650;
+    color: #484966;
+}
+
+.input-fields,
+.stratum,
+#task-title,
+#task-priority,
+#task-category,
+#due-date {
+    width: 100%;
+    min-height: 42px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background-color: #fafaff;
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.input-fields:focus,
+.stratum:focus,
+#task-title:focus,
+#task-priority:focus,
+#task-category:focus,
+#due-date:focus,
+#task-description:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(99, 91, 219, 0.12);
+}
+
+#task-description {
+    width: 100%;
+    min-height: 95px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background-color: #fafaff;
+    font-family: inherit;
+    font-size: 13px;
+    resize: vertical;
+    outline: none;
+    color: var(--text-main);
+}
+
+.priority-category-box {
+    display: flex;
+    flex-direction: row;
+    gap: 15px;
+}
+
+.priority-category-box .tab {
+    flex: 1;
+    min-width: 0;
+}
+
+
+/* =========================================
+   9. FORM BUTTONS
+========================================= */
+
+.form-buttons {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.cancel-button,
+.save-button {
+    min-width: 115px;
+    min-height: 41px;
+    padding: 10px 18px;
+    border-radius: 9px;
+    font-size: 13px;
+}
+
+.cancel-button {
+    background-color: white;
+    color: #62637a;
+    border: 1px solid var(--border);
+}
+
+.cancel-button:hover {
+    background-color: #f3f3f8;
+}
+
+.save-button {
+    background-color: var(--primary);
+    color: white;
+    border: none;
+}
+
+.save-button:hover {
+    background-color: var(--primary-dark);
+}
+
+
+/* =========================================
+   10. COMMENTS SECTION
+========================================= */
+
 #comment-section {
-    margin-top: 20px;
-    padding-top: 15px;
-    border-top: 1px solid #ddd;
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
 }
 
 #comment-section h3 {
-    font-size: 18px;
-    margin-bottom: 12px;
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 14px;
 }
 
 #comments-list {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    margin-bottom: 15px;
+    margin-bottom: 18px;
+    color: var(--text-secondary);
+    font-size: 13px;
 }
 
-/* Individual comment */
 .comment-item {
-    background-color: #f5f5f5;
-    padding: 12px;
-    border-radius: 8px;
-    font-size: 14px;
-    color: #333;
+    background-color: #f5f4ff;
+    border: 1px solid #e9e6ff;
+    padding: 12px 14px;
+    border-radius: 9px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #464568;
     overflow-wrap: anywhere;
 }
 
 #comment-section h4 {
-    font-size: 14px;
-    margin-bottom: 8px;
-    color: #555;
+    font-size: 13px;
+    font-weight: 650;
+    margin-bottom: 9px;
+    color: #484966;
 }
 
-/* New comment input */
 #comment-input {
     width: 100%;
-    min-height: 80px;
-    padding: 10px;
-    border: 1px solid #ccc;
-    border-radius: 8px;
+    min-height: 85px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background-color: #fafaff;
     resize: vertical;
     font-family: inherit;
-    font-size: 14px;
-    box-sizing: border-box;
+    font-size: 13px;
     outline: none;
+    color: var(--text-main);
 }
 
 #comment-input:focus {
-    border-color: #6366f1;
-    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(99, 91, 219, 0.12);
 }
 
 #comment-input::placeholder {
-    color: #999;
+    color: #a2a2b5;
+}
+
+
+/* =========================================
+   11. RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 768px) {
+
+    .header {
+        padding: 20px;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .board {
+        padding: 22px 16px;
+        gap: 16px;
+    }
+
+    .column {
+        min-width: 270px;
+    }
+
+    #dialog {
+        padding: 22px;
+    }
+
+}
+
+@media (max-width: 480px) {
+
+    .header h1 {
+        font-size: 23px;
+    }
+
+    .add-task-btn {
+        width: 100%;
+    }
+
+    .priority-category-box {
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    .form-buttons {
+        flex-direction: column-reverse;
+    }
+
+    .cancel-button,
+    .save-button {
+        width: 100%;
+    }
+
 }
