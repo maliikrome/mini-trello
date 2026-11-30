@@ -65,6 +65,42 @@ body {
     margin-top: 5px;
 }
 
+.header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.ai-btn {
+    position: relative;
+}
+
+.ai-btn::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    padding: 6px 9px;
+    border-radius: 6px;
+    background: #222;
+    color: #fff;
+    font-size: 12px;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.15s ease;
+    pointer-events: none;
+    z-index: 20;
+}
+
+.ai-btn:hover::after,
+.ai-btn:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+}
+
+
 
 /* =========================================
    3. BUTTONS
@@ -412,15 +448,49 @@ dialog::backdrop {
     font-size: 13px;
 }
 
+.comment-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
 .comment-item {
+    position: relative;
+    flex: 1;
+    margin: 0;
     background-color: #f5f4ff;
     border: 1px solid #e9e6ff;
-    padding: 12px 14px;
+    padding: 12px 44px 12px 14px;
     border-radius: 9px;
     font-size: 13px;
     line-height: 1.6;
     color: #464568;
     overflow-wrap: anywhere;
+}
+
+.comment-delete {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #8b89a8;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.comment-delete:hover {
+    background: #ffecec;
+    color: #b00020;
 }
 
 #comment-section h4 {
@@ -479,6 +549,10 @@ dialog::backdrop {
         padding: 22px;
     }
 
+    .chat {
+        width: 100%;
+    }
+
 }
 
 @media (max-width: 480px) {
@@ -508,13 +582,58 @@ dialog::backdrop {
 }
 
 /* AI assistant chat */
+.chat-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: stretch;
+    justify-content: flex-end;
+    background: rgba(0, 0, 0, 0.35);
+}
+
+.chat-overlay[hidden] {
+    display: none;
+}
+
 .chat {
-    max-width: 460px;
-    margin: 24px auto;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 50vw;
+    height: 100vh;
+    margin: 0;
     padding: 16px;
-    border: 1px solid #ddd;
-    border-radius: 8px;
+    border-left: 1px solid #ddd;
     background: #fff;
+    animation: chat-slide-in 0.25s ease-out;
+}
+
+@keyframes chat-slide-in {
+    from {
+        transform: translateX(100%);
+    }
+
+    to {
+        transform: translateX(0);
+    }
+}
+
+.chat-close {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    padding: 0 6px;
+    border: none;
+    background: none;
+    color: #666;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.chat-close:hover {
+    color: #000;
 }
 
 .chat h2 {
@@ -524,10 +643,10 @@ dialog::backdrop {
 
 .chat-messages {
     display: flex;
+    flex: 1;
     flex-direction: column;
     gap: 8px;
-    max-height: 320px;
-    min-height: 80px;
+    min-height: 0;
     overflow-y: auto;
     margin-bottom: 10px;
 }
@@ -563,6 +682,7 @@ dialog::backdrop {
 
 .chat-form {
     display: flex;
+    flex-shrink: 0;
     gap: 8px;
 }
 

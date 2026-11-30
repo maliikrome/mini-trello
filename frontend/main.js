@@ -164,6 +164,35 @@ async function getComments(taskId) {
 
     return comments;
 }
+// DELETE a comment
+async function deleteComment(commentId, row) {
+
+    try {
+
+        const response = await fetch(
+            `http://127.0.0.1:8000/api/comments/${commentId}/`,
+            { method: "DELETE" }
+        );
+
+        if (!response.ok) {
+            throw new Error("Failed to delete comment");
+        }
+
+        row.remove();
+
+        const remaining = document.querySelectorAll("#comments-list .comment-row").length;
+        updateCommentHeading(new Array(remaining));
+
+        if (remaining === 0) {
+            document.getElementById("comments-list").textContent = "No comments yet.";
+        }
+
+    } catch (error) {
+
+        console.error("Error deleting comment:", error);
+        alert("Could not delete the comment. Please try again.");
+    }
+}
 async function openEditDialog(taskId) {
 
     const task = tasks.find(function(item) {
@@ -199,11 +228,26 @@ async function openEditDialog(taskId) {
 
             comments.forEach(function(comment) {
 
+                const row = document.createElement("div");
+                row.className = "comment-row";
+
                 const commentElement = document.createElement("p");
                 commentElement.className = "comment-item";
                 commentElement.textContent = comment.text;
 
-                commentsList.appendChild(commentElement);
+                const deleteButton = document.createElement("button");
+                deleteButton.type = "button";
+                deleteButton.className = "comment-delete";
+                deleteButton.textContent = "\u00d7";
+                deleteButton.setAttribute("aria-label", "Delete comment");
+
+                deleteButton.addEventListener("click", function() {
+                    deleteComment(comment.id, row);
+                });
+
+                commentElement.appendChild(deleteButton);
+                row.appendChild(commentElement);
+                commentsList.appendChild(row);
 
             });
 
@@ -532,8 +576,40 @@ const chatInput = document.getElementById("chat-input");
 const chatSend = document.getElementById("chat-send");
 const chatStatus = document.getElementById("chat-status");
 const chatError = document.getElementById("chat-error");
+const chatOverlay = document.getElementById("chat-overlay");
+const aiAssistantBtn = document.getElementById("ai-assistant-btn");
+const chatClose = document.getElementById("chat-close");
 
 let conversationId = null;
+
+function openChat() {
+
+    chatOverlay.hidden = false;
+    chatInput.focus();
+}
+
+function closeChat() {
+
+    chatOverlay.hidden = true;
+    aiAssistantBtn.focus();
+}
+
+aiAssistantBtn.addEventListener("click", openChat);
+chatClose.addEventListener("click", closeChat);
+
+chatOverlay.addEventListener("click", function (event) {
+
+    if (event.target === chatOverlay) {
+        closeChat();
+    }
+});
+
+document.addEventListener("keydown", function (event) {
+
+    if (event.key === "Escape" && !chatOverlay.hidden) {
+        closeChat();
+    }
+});
 
 function addChatMessage(role, text) {
 

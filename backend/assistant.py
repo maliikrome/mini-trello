@@ -18,9 +18,12 @@ Requires Ollama running locally with the model pulled (ollama pull qwen3.5:2b).
 """
 
 import json
+import logging
 import os
 import re
+import time
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import dateparser
 import requests
@@ -214,6 +217,21 @@ class OllamaError(RuntimeError):
     """Anything that stops us from getting a usable answer from the model."""
 
 
+LOGGER = logging.getLogger("mini_trello.ai")
+
+if not LOGGER.handlers:
+    LOGGER.setLevel(logging.INFO)
+    LOGGER.propagate = False
+    log_handler = logging.FileHandler(
+        os.getenv("AI_LOG_FILE", str(Path(__file__).with_name("ai_calls.log"))),
+        encoding="utf-8",
+    )
+    log_handler.setFormatter(
+        logging.Formatter("%(asctime)s %(levelname)s %(message)s")
+    )
+    LOGGER.addHandler(log_handler)
+
+
 def call_ollama(messages):
     """Send the conversation to Ollama and return the raw message content."""
     payload = {
@@ -228,35 +246,81 @@ def call_ollama(messages):
     if DEBUG:
         print("\n[debug] request:", json.dumps(payload, indent=2))
 
+    started = time.monotonic()
+
     try:
         response = requests.post(
             f"{OLLAMA_URL}/api/chat", json=payload, timeout=REQUEST_TIMEOUT
         )
     except requests.exceptions.ConnectionError:
+        LOGGER.warning(
+            "model=%s http_status=unreachable duration=%.2fs error=connection",
+            MODEL,
+            time.monotonic() - started,
+        )
         raise OllamaError(
             f"Could not reach Ollama at {OLLAMA_URL}. "
             "Is it running? Start it with: ollama serve"
         )
     except requests.exceptions.Timeout:
+        LOGGER.warning(
+            "model=%s http_status=timeout duration=%.2fs timeout=%ss",
+            MODEL,
+            time.monotonic() - started,
+            REQUEST_TIMEOUT,
+        )
         raise OllamaError(
             "Ollama took too long to answer. Try a shorter message."
         )
     except requests.exceptions.RequestException as exc:
+        LOGGER.warning(
+            "model=%s http_status=error duration=%.2fs error=%s",
+            MODEL,
+            time.monotonic() - started,
+            exc,
+        )
         raise OllamaError(f"Request to Ollama failed: {exc}")
 
+    duration = time.monotonic() - started
+
     if response.status_code == 404:
+        LOGGER.warning(
+            "model=%s http_status=404 duration=%.2fs error=missing_model",
+            MODEL,
+            duration,
+        )
         raise OllamaError(
             f"Model '{MODEL}' is not installed. Run: ollama pull {MODEL}"
         )
     if response.status_code != 200:
+        LOGGER.warning(
+            "model=%s http_status=%s duration=%.2fs",
+            MODEL,
+            response.status_code,
+            duration,
+        )
         raise OllamaError(
             f"Ollama returned HTTP {response.status_code}: {response.text[:200]}"
         )
 
     try:
-        content = response.json()["message"]["content"]
+        data = response.json()
+        content = data["message"]["content"]
     except (ValueError, KeyError, TypeError):
+        LOGGER.warning(
+            "model=%s http_status=200 duration=%.2fs error=unexpected_body",
+            MODEL,
+            duration,
+        )
         raise OllamaError("Ollama sent a response in an unexpected format.")
+
+    LOGGER.info(
+        "model=%s http_status=200 duration=%.2fs prompt_tokens=%s eval_tokens=%s",
+        MODEL,
+        duration,
+        data.get("prompt_eval_count"),
+        data.get("eval_count"),
+    )
 
     if DEBUG:
         print("\n[debug] raw content:", content)
@@ -765,7 +829,13 @@ def process_turn(collected_fields, messages, user_message):
         apply_direct_answer(collected_fields, pending_field, user_message)
 
     if first_turn and collected_fields["title"] is None:
-        derived = derive_title(user_message)
+        # Only invent a title when the model showed it understood a task;
+        # an unrelated question must not become a task title.
+        understood_task = any(
+            collected_fields[field] is not None
+            for field in ("priority", "category", "dueDate", "description")
+        )
+        derived = derive_title(user_message) if understood_task else None
         if derived:
             collected_fields["title"] = derived
             if DEBUG:

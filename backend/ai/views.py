@@ -19,6 +19,11 @@ class ChatView(APIView):
 
         try:
             result = services.chat(**serializer.validated_data)
+        except services.PromptInjection:
+            return Response(
+                {"detail": "That message can't be processed. Please describe a task."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         except services.ConversationNotFound:
             return Response(
                 {"detail": "Conversation not found."},

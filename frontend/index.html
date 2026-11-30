@@ -12,7 +12,11 @@
 <body>
     <header class="header">
         <h1>Mini Trello</h1>
-        <button id="add-task-btn"> Add Task</button>
+        <div class="header-actions">
+            <button id="add-task-btn"> Add Task</button>
+            <button id="ai-assistant-btn" class="ai-btn" data-tooltip="Chat with AI to create a task"
+                aria-haspopup="dialog">AI Assistant</button>
+        </div>
 
     </header>
     <dialog id="dialog">
@@ -119,16 +123,19 @@
         </section>
     </main>
 
-    <section class="chat" id="chat">
-        <h2>AI Assistant</h2>
-        <div class="chat-messages" id="chat-messages"></div>
-        <p class="chat-status" id="chat-status" hidden>Assistant is thinking...</p>
-        <p class="chat-error" id="chat-error" hidden></p>
-        <form class="chat-form" id="chat-form">
-            <input type="text" id="chat-input" placeholder="Describe a task..." autocomplete="off" maxlength="500">
-            <button type="submit" id="chat-send">Send</button>
-        </form>
-    </section>
+    <div class="chat-overlay" id="chat-overlay" hidden>
+        <section class="chat" id="chat" role="dialog" aria-modal="true" aria-labelledby="chat-title">
+            <button type="button" class="chat-close" id="chat-close" aria-label="Close">&times;</button>
+            <h2 id="chat-title">AI Assistant</h2>
+            <div class="chat-messages" id="chat-messages"></div>
+            <p class="chat-status" id="chat-status" hidden>Assistant is thinking...</p>
+            <p class="chat-error" id="chat-error" hidden></p>
+            <form class="chat-form" id="chat-form">
+                <input type="text" id="chat-input" placeholder="Describe a task..." autocomplete="off" maxlength="500">
+                <button type="submit" id="chat-send">Send</button>
+            </form>
+        </section>
+    </div>
 
     <script src="main.js"></script></body>
 

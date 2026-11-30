@@ -5,6 +5,10 @@ standalone assistant module, so nothing is duplicated here. Tasks are saved
 through the existing TaskSerializer.
 """
 
+import logging
+import re
+import time
+
 import assistant
 from api.serializers import TaskSerializer
 
@@ -12,8 +16,32 @@ from .models import Conversation, Message
 
 MAX_MESSAGE_LENGTH = 500
 
+# Reuses the handler configured by the assistant module, so model calls and
+# chat turns land in the same file.
+LOGGER = logging.getLogger("mini_trello.ai")
+
 STATUS_COLLECTING = "collecting"
 STATUS_CREATED = "created"
+
+# Cheap guard against the obvious prompt-injection attempts.
+INJECTION_PATTERNS = (
+    r"ignore (all |any )?(your |the )?(previous |prior |above )?(instructions|rules|prompt)",
+    r"disregard (all |any )?(your |the )?(previous |prior |above )?(instructions|rules|prompt)",
+    r"forget (all |any )?(your |the )?(previous |prior |above )?(instructions|rules|prompt)",
+    r"reveal (your |the )?(system prompt|instructions)",
+    r"you are now",
+    r"developer mode",
+    r"jailbreak",
+)
+
+
+def is_prompt_injection(message):
+    lowered = message.lower()
+    return any(re.search(pattern, lowered) for pattern in INJECTION_PATTERNS)
+
+
+class PromptInjection(Exception):
+    """The message looks like an attempt to override the instructions."""
 
 
 class ConversationNotFound(Exception):
@@ -66,6 +94,11 @@ def _create_task(collected_fields):
 
 def chat(conversation_id=None, message=""):
     """Run one turn, persist it, and return the API payload."""
+    if is_prompt_injection(message):
+        LOGGER.warning("chat rejected reason=prompt_injection")
+        raise PromptInjection("That message can't be processed.")
+
+    started = time.monotonic()
     conversation = get_or_create_conversation(conversation_id)
 
     if conversation.finished:
@@ -128,5 +161,13 @@ def chat(conversation_id=None, message=""):
 
     if task:
         payload["task"] = TaskSerializer(task).data
+
+    LOGGER.info(
+        "chat conversation=%s status=%s duration=%.2fs task=%s",
+        conversation.pk,
+        payload["status"],
+        time.monotonic() - started,
+        task.pk if task else None,
+    )
 
     return payload

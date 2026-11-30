@@ -10,6 +10,9 @@ venv/
 # Environment variables
 .env
 
+# AI call logs
+backend/ai_calls.log
+
 # IDE
 .vscode/
 
