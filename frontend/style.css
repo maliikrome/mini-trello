@@ -506,3 +506,71 @@ dialog::backdrop {
     }
 
 }
+
+/* AI assistant chat */
+.chat {
+    max-width: 460px;
+    margin: 24px auto;
+    padding: 16px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.chat h2 {
+    margin-top: 0;
+    font-size: 1.1rem;
+}
+
+.chat-messages {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 320px;
+    min-height: 80px;
+    overflow-y: auto;
+    margin-bottom: 10px;
+}
+
+.chat-bubble {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    white-space: pre-wrap;
+    line-height: 1.35;
+}
+
+.chat-user {
+    align-self: flex-end;
+    background: #e7f0ff;
+}
+
+.chat-assistant {
+    align-self: flex-start;
+    background: #f2f2f2;
+}
+
+.chat-status {
+    margin: 0 0 8px;
+    color: #666;
+    font-style: italic;
+}
+
+.chat-error {
+    margin: 0 0 8px;
+    color: #b00020;
+}
+
+.chat-form {
+    display: flex;
+    gap: 8px;
+}
+
+.chat-form input {
+    flex: 1;
+    padding: 8px;
+}
+
+.chat-form button {
+    padding: 8px 16px;
+}

@@ -119,7 +119,17 @@
         </section>
     </main>
 
-    <script src="main.js"></script>
-</body>
+    <section class="chat" id="chat">
+        <h2>AI Assistant</h2>
+        <div class="chat-messages" id="chat-messages"></div>
+        <p class="chat-status" id="chat-status" hidden>Assistant is thinking...</p>
+        <p class="chat-error" id="chat-error" hidden></p>
+        <form class="chat-form" id="chat-form">
+            <input type="text" id="chat-input" placeholder="Describe a task..." autocomplete="off" maxlength="500">
+            <button type="submit" id="chat-send">Send</button>
+        </form>
+    </section>
+
+    <script src="main.js"></script></body>
 
 </html>

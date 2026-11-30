@@ -521,3 +521,101 @@ cancelbtn.addEventListener("click", function () {
 
 // 10. Display saved tasks
 loadTasks();
+
+
+// 11. AI assistant chat
+const CHAT_URL = "http://127.0.0.1:8000/api/ai/chat/";
+
+const chatMessages = document.getElementById("chat-messages");
+const chatForm = document.getElementById("chat-form");
+const chatInput = document.getElementById("chat-input");
+const chatSend = document.getElementById("chat-send");
+const chatStatus = document.getElementById("chat-status");
+const chatError = document.getElementById("chat-error");
+
+let conversationId = null;
+
+function addChatMessage(role, text) {
+
+    const bubble = document.createElement("p");
+    bubble.className = "chat-bubble chat-" + role;
+    bubble.textContent = text; // server text is never inserted as HTML
+    chatMessages.appendChild(bubble);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function showChatError(text) {
+
+    chatError.textContent = text;
+    chatError.hidden = false;
+}
+
+chatForm.addEventListener("submit", async function (event) {
+
+    event.preventDefault();
+
+    const message = chatInput.value.trim();
+
+    if (!message) {
+        return;
+    }
+
+    chatError.hidden = true;
+    addChatMessage("user", message);
+
+    chatInput.value = "";
+    chatInput.disabled = true;
+    chatSend.disabled = true;
+    chatStatus.hidden = false;
+
+    try {
+
+        const body = { message: message };
+
+        if (conversationId !== null) {
+            body.conversation_id = conversationId;
+        }
+
+        const response = await fetch(CHAT_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+        });
+
+        if (response.status === 409) {
+            conversationId = null;
+            showChatError(
+                "This conversation is finished. Send your message again to start a new one."
+            );
+            return;
+        }
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            showChatError(data.detail || "The assistant could not answer.");
+            return;
+        }
+
+        conversationId = data.conversation_id;
+        addChatMessage("assistant", data.reply);
+
+        if (data.status === "created") {
+            conversationId = null;
+            await loadTasks();
+        }
+
+    } catch (error) {
+
+        showChatError(
+            "Could not reach the assistant. Is the Django server running?"
+        );
+
+    } finally {
+
+        chatStatus.hidden = true;
+        chatInput.disabled = false;
+        chatSend.disabled = false;
+        chatInput.focus();
+    }
+});
