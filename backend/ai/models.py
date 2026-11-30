@@ -4,6 +4,7 @@ from django.db import models
 class Conversation(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     collected_fields = models.JSONField(default=dict)
+    finished = models.BooleanField(default=False)
 
     def __str__(self):
         return f"Conversation {self.pk}"

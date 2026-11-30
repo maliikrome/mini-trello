@@ -87,15 +87,6 @@ FALLBACK_QUESTIONS = {    "title": (
     ),
 }
 
-# Shown when the same field has to be asked twice: the answer was not usable.
-RETRY_HINTS = {
-    "priority": "Please choose one of: High, Medium, or Low.",
-    "category": (
-        "Please choose one of: Work, Shopping, Personal, Health, or Learning."
-    ),
-    "dueDate": "Please give a date like 'tomorrow', 'next Friday', or '15 December'.",
-}
-
 # Words that prove a question is really about a given field.
 FIELD_KEYWORDS = {
     "title": ("title", "name", "call this"),
@@ -128,9 +119,7 @@ GENERAL RULES
 - Extract only information explicitly provided by the user.
 - Never invent missing information.
 - If a field is missing, use null.
-- Ask about exactly ONE missing field per turn.
-- Never re-ask a field that already has a value.
-- Do not create the task until every field has a value.
+- Never change a field the user has already answered unless they correct it.
 
 CONTEXTUAL ANSWER RULES
 - Pay close attention to the assistant's most recent question.
@@ -191,36 +180,29 @@ Return one JSON object and nothing else: no markdown, no explanation, no code
 fences.
 
 {
-  "action": "ask",
-  "message": "your reply to the user",
-  "task": {
-    "title": null,
-    "description": null,
-    "priority": null,
-    "category": null,
-    "dueDate": null
-  },
-  "missing_fields": []
+  "title": null,
+  "description": null,
+  "priority": null,
+  "category": null,
+  "dueDate": null
 }
 
-- "task" always contains everything collected so far, null for unknown fields.
-- "missing_fields" lists the fields that still have no value.
-- "message" is what the user reads. Ask one short question about the next
-  missing field.
-- Use action "create_task" only when no field is null and "missing_fields" is
-  empty.
-- When you create the task, "message" confirms it in one sentence.
+- Fill only the fields the user has given in the conversation.
+- Use null for anything you do not know.
+- Do not ask questions and do not talk to the user. The application asks the
+  questions; you only extract values.
 
 EXAMPLES
 Example 1 - the user gives several fields at once:
 User: I need to finish my Django assignment by Monday. It's high priority.
 Reply:
-{"action": "ask", "message": "Which category does this task belong to? Work, Shopping, Personal, Health or Learning.", "task": {"title": "Finish Django Assignment", "description": null, "priority": "high", "category": null, "dueDate": "Monday"}, "missing_fields": ["description", "category"]}
+{"title": "Finish Django Assignment", "description": null, "priority": "high", "category": null, "dueDate": "Monday"}
 
-Example 2 - everything is collected:
+Example 2 - a short answer to the application's question:
+Assistant: Which category does this task belong to?
 User: Learning
 Reply:
-{"action": "create_task", "message": "All set - creating 'Finish Django Assignment', high priority, Learning, due Monday.", "task": {"title": "Finish Django Assignment", "description": "", "priority": "high", "category": "Learning", "dueDate": "Monday"}, "missing_fields": []}
+{"title": "Finish Django Assignment", "description": null, "priority": "high", "category": "Learning", "dueDate": "Monday"}
 """.strip()
 
 # ---------------------------------------------------------------------------
@@ -527,7 +509,7 @@ def apply_extraction(collected_fields, data):
             if isinstance(value, str):
                 if value.strip():
                     collected_fields[field] = value.strip()
-                elif value == "":
+                elif value == "" and collected_fields.get(field) is None:
                     # The model reports a declined description as "".
                     collected_fields[field] = ""
 
@@ -666,20 +648,6 @@ def apply_direct_answer(collected_fields, field, text):
             collected_fields["title"] = cleaned[:100]
 
 
-def choose_question(reply, field):
-    """Prefer the model's own question, but only if it is about that field."""
-    reply = (reply or "").strip()
-
-    if not reply:
-        return FALLBACK_QUESTIONS[field]
-
-    lowered = reply.lower()
-    if any(keyword in lowered for keyword in FIELD_KEYWORDS[field]):
-        return reply
-
-    return FALLBACK_QUESTIONS[field]
-
-
 def create_task(task_data):
     """
     The only place that may save a task. Returns (task, errors).
@@ -790,8 +758,6 @@ def process_turn(collected_fields, messages, user_message):
     data = ask_qwen(messages, collected_fields)
 
     problems = apply_extraction(collected_fields, data)
-    reply = str(data.get("message") or "").strip()
-    action = str(data.get("action") or "ask").strip().lower()
 
     # Safety nets for the small model: never let a field we just asked about
     # stay empty, and never stall waiting for a title.
@@ -807,20 +773,15 @@ def process_turn(collected_fields, messages, user_message):
 
     missing = missing_fields(collected_fields)
 
-    if DEBUG and action == "create_task" and missing:
-        print(f"[debug] create_task refused, still missing: {missing}")
-
+    # The application picks the question, never the model, so the reply always
+    # matches the stored state.
     if not missing:
-        reply = reply or "All set."
+        reply = "All set - I have everything I need."
         messages.append({"role": "assistant", "content": reply})
         return {"reply": reply, "problems": problems, "complete": True}
 
     field = next_missing_field(collected_fields)
-    question = choose_question(reply, field)
-
-    if field == pending_field and field in RETRY_HINTS:
-        question = f"{RETRY_HINTS[field]} {question}"
-
+    question = FALLBACK_QUESTIONS[field]
     messages.append({"role": "assistant", "content": question})
 
     return {"reply": question, "problems": problems, "complete": False}

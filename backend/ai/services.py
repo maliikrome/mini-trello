@@ -1,21 +1,27 @@
 """Conversation logic for the AI assistant.
 
 The model call, validation and field collection all come from the Day 2
-standalone assistant module, so nothing is duplicated here.
+standalone assistant module, so nothing is duplicated here. Tasks are saved
+through the existing TaskSerializer.
 """
 
 import assistant
+from api.serializers import TaskSerializer
 
 from .models import Conversation, Message
 
 MAX_MESSAGE_LENGTH = 500
 
 STATUS_COLLECTING = "collecting"
-STATUS_COMPLETE = "complete"
+STATUS_CREATED = "created"
 
 
 class ConversationNotFound(Exception):
     """The requested conversation id does not exist."""
+
+
+class ConversationFinished(Exception):
+    """The conversation already produced a task."""
 
 
 class AssistantUnavailable(Exception):
@@ -46,9 +52,26 @@ def get_or_create_conversation(conversation_id=None):
         )
 
 
+def _create_task(collected_fields):
+    """Validate the collected fields and save them through TaskSerializer."""
+    task_data, errors = assistant.create_task(collected_fields)
+
+    if errors:
+        return None, errors
+
+    serializer = TaskSerializer(data=task_data)
+    serializer.is_valid(raise_exception=True)
+    return serializer.save(), []
+
+
 def chat(conversation_id=None, message=""):
     """Run one turn, persist it, and return the API payload."""
     conversation = get_or_create_conversation(conversation_id)
+
+    if conversation.finished:
+        raise ConversationFinished(
+            f"Conversation {conversation.pk} is finished."
+        )
 
     collected_fields = dict(conversation.collected_fields or {})
     for field in assistant.FIELDS:
@@ -62,6 +85,29 @@ def chat(conversation_id=None, message=""):
     except assistant.OllamaError as exc:
         raise AssistantUnavailable(str(exc)) from exc
 
+    task = None
+
+    if result["complete"]:
+        task, errors = _create_task(collected_fields)
+
+        if errors:
+            # A rejected value (for example a past due date) is cleared so the
+            # user is asked for it again instead of seeing "all set".
+            if any("due date" in error.lower() for error in errors):
+                collected_fields["dueDate"] = None
+
+            field = assistant.next_missing_field(collected_fields)
+            result = {
+                "reply": assistant.FALLBACK_QUESTIONS[field],
+                "problems": result["problems"] + errors,
+                "complete": False,
+            }
+
+            # Replace the "all set" line process_turn stored with the question.
+            messages[-1] = {"role": "assistant", "content": result["reply"]}
+        else:
+            conversation.finished = True
+
     Message.objects.bulk_create(
         Message(
             conversation=conversation,
@@ -72,10 +118,15 @@ def chat(conversation_id=None, message=""):
     )
 
     conversation.collected_fields = collected_fields
-    conversation.save(update_fields=["collected_fields"])
+    conversation.save(update_fields=["collected_fields", "finished"])
 
-    return {
+    payload = {
         "conversation_id": conversation.pk,
         "reply": result["reply"],
-        "status": STATUS_COMPLETE if result["complete"] else STATUS_COLLECTING,
+        "status": STATUS_CREATED if task else STATUS_COLLECTING,
     }
+
+    if task:
+        payload["task"] = TaskSerializer(task).data
+
+    return payload

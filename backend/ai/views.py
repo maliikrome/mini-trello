@@ -24,6 +24,11 @@ class ChatView(APIView):
                 {"detail": "Conversation not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
+        except services.ConversationFinished:
+            return Response(
+                {"detail": "This conversation is finished. Start a new one."},
+                status=status.HTTP_409_CONFLICT,
+            )
         except services.AssistantUnavailable:
             return Response(
                 {"detail": "The assistant is unavailable right now."},
