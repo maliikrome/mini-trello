@@ -16,7 +16,7 @@ Run:
 
 Requires Ollama running locally with the model pulled (ollama pull qwen3.5:2b).
 """
-
+# assistant.py uses requests to call Ollama, which is a local HTTP server. It also uses dateparser
 import json
 import logging
 import os

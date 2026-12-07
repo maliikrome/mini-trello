@@ -581,10 +581,16 @@ const aiAssistantBtn = document.getElementById("ai-assistant-btn");
 const chatClose = document.getElementById("chat-close");
 
 let conversationId = null;
+const GREETING =
+    "What would you like to name your task? \nYou can also tell me the priority, category and due date.";
 
 function openChat() {
 
     chatOverlay.hidden = false;
+        // Greet only when there are no messages yet, so reopening doesn't repeat it
+    if (chatMessages.children.length === 0) {
+        addChatMessage("assistant", GREETING);
+    }
     chatInput.focus();
 }
 
@@ -679,6 +685,7 @@ chatForm.addEventListener("submit", async function (event) {
         if (data.status === "created") {
             conversationId = null;
             await loadTasks();
+            addChatMessage("assistant", GREETING);
         }
 
     } catch (error) {
