@@ -3,7 +3,7 @@ from django.core.management.base import BaseCommand
 from api.models import Task
 from ai.rag_service import index_task
 
-
+# this file's purpose is to index the task but never let indexing break the write thta triggered it
 class Command(BaseCommand):
 
     help = "Index all tasks into the RAG database"

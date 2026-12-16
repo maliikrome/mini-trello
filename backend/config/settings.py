@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -139,3 +140,11 @@ CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:5500",
     "http://localhost:5500",
 ]
+
+# RAG configuration.
+# RAG_MODE: default retrieval mode for /api/ai/ask/ ("simple" or "hybrid").
+# RAG_MIN_SIMILARITY: cosine similarity floor for dense retrieval. Calibrate
+# this value against an evaluation set; 0.52 was chosen from local probes
+# where unrelated questions scored roughly 0.33-0.48 with nomic-embed-text.
+RAG_MODE = os.getenv("RAG_MODE", "hybrid")
+RAG_MIN_SIMILARITY = float(os.getenv("RAG_MIN_SIMILARITY", "0.52"))

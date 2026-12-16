@@ -1,8 +1,13 @@
+import logging
+
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .rag_service import ask_mini_trello
+
 from . import services
+from .question_service import answer_task_question
+
+LOGGER = logging.getLogger("mini_trello.ai")
 
 
 class ChatInputSerializer(serializers.Serializer):
@@ -42,33 +47,44 @@ class ChatView(APIView):
 
         return Response(result, status=status.HTTP_200_OK)
 
-class AskInputSerializer(serializers.Serializer): # validates incoming question
+
+class AskInputSerializer(serializers.Serializer):
     question = serializers.CharField(
         max_length=1000,
-        trim_whitespace=True
+        trim_whitespace=True,
+    )
+    # Optional diagnostic/evaluation override; the UI uses RAG_MODE.
+    mode = serializers.ChoiceField(
+        choices=["simple", "hybrid"],
+        required=False,
     )
 
 
-class AskView(APIView):  # recieves the http post request 
-    """POST /api/ai/ask/ - answer a question using RAG."""
+class AskView(APIView):
+    """POST /api/ai/ask/ - answer a question using SQL or RAG."""
 
     def post(self, request):
-
         serializer = AskInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         question = serializer.validated_data["question"]
+        rag_mode = serializer.validated_data.get("mode")
 
         try:
-            answer = ask_mini_trello(question) #executes your complete rag pipeline
-
+            result = answer_task_question(question, rag_mode=rag_mode)
+        except services.PromptInjection:
+            return Response(
+                {"detail": "That question can't be processed."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         except Exception:
+            LOGGER.exception("ask failed question=%r", question[:200])
             return Response(
                 {"detail": "The RAG assistant is unavailable right now."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
         return Response(
-            {"question": question, "answer": answer},
+            {"question": question, **result},
             status=status.HTTP_200_OK,
-        ) # the api returns the question and generated answer as json 
+        )

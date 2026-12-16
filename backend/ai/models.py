@@ -67,6 +67,8 @@ class RagQuery(models.Model):
     retrieved = models.JSONField(default=list)
 
     latency_ms = models.PositiveIntegerField(default=0)
+    retrieval_ms = models.PositiveIntegerField(default=0)
+    generation_ms = models.PositiveIntegerField(default=0)
 
     created_at = models.DateTimeField(auto_now_add=True)
 

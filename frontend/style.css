@@ -113,20 +113,78 @@ button {
     transition: all 0.2s ease;
 }
 
+/* Shared sizing and alignment for the three header actions */
+.header-actions button {
+    min-height: 42px;
+    padding: 11px 18px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 650;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+/* Add Task - main action */
+#add-task-btn,
 .add-task-btn {
     background-color: var(--primary);
     color: white;
-    border: none;
-    padding: 12px 21px;
+    border: 1px solid var(--primary);
+    padding: 11px 20px;
     border-radius: 10px;
-    font-size: 14px;
-    box-shadow: 0 4px 10px rgba(99, 91, 219, 0.2);
+    font-size: 13px;
+    box-shadow: 0 4px 10px rgba(99, 91, 219, 0.18);
 }
 
+#add-task-btn:hover,
 .add-task-btn:hover {
     background-color: var(--primary-dark);
+    border-color: var(--primary-dark);
     transform: translateY(-2px);
-    box-shadow: 0 6px 14px rgba(99, 91, 219, 0.25);
+    box-shadow: 0 6px 14px rgba(99, 91, 219, 0.22);
+}
+
+/* AI Assistant - white secondary action */
+#ai-assistant-btn {
+    background-color: var(--surface);
+    color: var(--primary-dark);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+}
+
+#ai-assistant-btn:hover {
+    background-color: var(--primary-light);
+    border-color: #d8d5ff;
+    transform: translateY(-2px);
+}
+
+/* Ask Tasks - softly highlighted AI/RAG action */
+#ask-tasks-btn {
+    background-color: var(--primary-light);
+    color: var(--primary-dark);
+    border: 1px solid #e3e0ff;
+}
+
+#ask-tasks-btn:hover {
+    background-color: #e2e0ff;
+    border-color: #d0cbff;
+    transform: translateY(-2px);
+}
+
+/* Visible keyboard focus */
+.header-actions button:focus-visible {
+    outline: 3px solid rgba(99, 91, 219, 0.22);
+    outline-offset: 3px;
+}
+
+/* Disabled header actions */
+.header-actions button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
 }
 
 
@@ -561,8 +619,15 @@ dialog::backdrop {
         font-size: 23px;
     }
 
-    .add-task-btn {
+    .header-actions {
         width: 100%;
+        gap: 8px;
+    }
+
+    .header-actions button {
+        flex: 1;
+        padding-left: 10px;
+        padding-right: 10px;
     }
 
     .priority-category-box {
@@ -669,6 +734,15 @@ dialog::backdrop {
     background: #f2f2f2;
 }
 
+.chat-meta {
+    display: block;
+    margin-top: 6px;
+    color: #666;
+    font-size: 0.78rem;
+    line-height: 1.3;
+    white-space: normal;
+}
+
 .chat-status {
     margin: 0 0 8px;
     color: #666;
@@ -693,4 +767,34 @@ dialog::backdrop {
 
 .chat-form button {
     padding: 8px 16px;
+}
+
+#save-button.is-loading {
+    cursor: wait;
+    opacity: 0.7;
+}
+
+#save-button.is-loading::before {
+    content: "";
+    display: inline-block;
+    width: 13px;
+    height: 13px;
+    margin-right: 8px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    vertical-align: middle;
+    animation: button-spin 0.7s linear infinite;
+}
+
+@keyframes button-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.board-busy .task-card {
+    pointer-events: none;
+    opacity: 0.65;
+    cursor: wait;
 }

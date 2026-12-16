@@ -9,8 +9,8 @@ const taskform = document.getElementById("task-form");
 const cardTemplate = document.getElementById("task-card-template");
 const taskbtn = document.getElementById("add-task-btn");
 const dialog = document.getElementById("dialog");
-const cancelbtn = document.getElementById("cancel-button");
-
+const cancelButton = document.getElementById("cancel-button");
+const saveButton = document.getElementById("save-button");
 const todoList = document.getElementById("todo-list");
 const progressList = document.getElementById("in-progress-column");
 const doneList = document.getElementById("done-column");
@@ -18,6 +18,8 @@ const doneList = document.getElementById("done-column");
 
 
 // 3. Create an array to store our tasks
+let isMovingTask = false;
+let isSavingTask = false;
 let tasks = [];
 let editingTaskId = null;
 
@@ -42,8 +44,8 @@ async function saveTasks(task) {
 
     // Check whether Django accepted the task
     if (!response.ok) {
-        console.log("Django rejected the task:", data);
-      
+        console.error("Django rejected the task:", data);
+        throw new Error("Failed to save task");
     }
 
     return data;
@@ -352,7 +354,7 @@ function renderTasks() {
 
         }
         // Make the card draggable
-        cardElement.draggable = true;
+        cardElement.draggable = !isMovingTask;
 
         // Store the task ID when dragging starts
         cardElement.addEventListener("dragstart", function (event) {
@@ -390,68 +392,102 @@ document.querySelectorAll(".column").forEach(function (column) {
         event.preventDefault();
     });
 
-    // Handle the drop
-    column.addEventListener("drop",async function (event) {
+
+    column.addEventListener("drop", async function(event) {
 
         event.preventDefault();
 
-        // Get dragged task ID
+        // Prevent another move while one is processing
+        if (isMovingTask) {
+            return;
+        }
+
         const taskId = Number(
             event.dataTransfer.getData("text/plain")
         );
 
-        // Find the task
-        const task = tasks.find(function (item) {
+        const task = tasks.find(function(item) {
             return item.id === taskId;
         });
 
-        // Stop if task wasn't found
         if (!task) {
-            console.log("Task not found:", taskId);
             return;
         }
 
-        // Get destination status
         const newStatus = column.dataset.status;
 
-        console.log("Moving task:", task.title);
-        console.log("New status:", newStatus);
+        // Nothing to do if dropped in the same column
+        if (task.status === newStatus) {
+            return;
+        }
 
-        // Update task
+        isMovingTask = true;
 
-        
-        // Save the new status in Django
+        // Disable dragging and clicking on task cards
+        document.body.classList.add("board-busy");
+
+        document.querySelectorAll(".task-card").forEach(function(card) {
+            card.draggable = false;
+        });
+
         try {
+
             const updatedTask = await updateTask(taskId, {
                 status: newStatus
             });
 
-            // Update the task in our JavaScript array
             const index = tasks.findIndex(function(item) {
                 return item.id === taskId;
             });
 
-            tasks[index] = updatedTask;
-
-            // Display the task in its new column
-            renderTasks();
+            if (index !== -1) {
+                tasks[index] = updatedTask;
+            }
 
         } catch (error) {
+
             console.error("Error updating task status:", error);
+
             alert("Could not move task. Please try again.");
 
-            // Reload tasks to show the status saved in the database
-            loadTasks();
+            await loadTasks();
+
+        } finally {
+
+            isMovingTask = false;
+
+            document.body.classList.remove("board-busy");
+
+            renderTasks();
         }
+
     });
+
 
 });
 //This part handles form submission
 // function delays the execution of the function until user submits
 // This part handles form submission
-taskform.addEventListener("submit", async function (event){
+
+taskform.addEventListener("submit", async function(event) {
 
     event.preventDefault();
+
+    // Prevent multiple submissions
+    if (isSavingTask) {
+        return;
+    }
+
+    isSavingTask = true;
+
+    const originalButtonText = saveButton.textContent;
+
+    saveButton.disabled = true;
+    cancelButton.disabled = true;
+    saveButton.classList.add("is-loading");
+
+    saveButton.textContent =
+        editingTaskId === null ? "Saving..." : "Updating...";
 
     const title = document.getElementById("task-title").value;
     const desc = document.getElementById("task-description").value;
@@ -459,87 +495,84 @@ taskform.addEventListener("submit", async function (event){
     const category = document.getElementById("task-category").value;
     const due_date = document.getElementById("due-date").value;
 
-    if (editingTaskId === null) {
-
-        // Create a new task object
-        const task = {
-            title: title,
-            description: desc,
-            priority: priority.toLowerCase(),
-            category: category,
-            due_date: due_date,
-            status: "todo"
-        };
-
-        try {
-
-            // Send the task to Django and wait for its response
-            const savedTask = await saveTasks(task);
-
-            // Add the task returned by Django to our array
-            tasks.push(savedTask);
-
-            // Close and reset the form
-            taskform.reset();
-            dialog.close();
-            renderTasks();
-        } catch (error) {
-
-            console.error("Error saving task:", error);
-            alert("Could not save task. Please try again.");
-
-        }
-
-} else {
-
-    const updatedData = {
-        title: title,
-        description: desc,
-        priority: priority.toLowerCase(),
-        category: category,
-        due_date: due_date
-    };
-
-    // Get the comment written by the user
-    const commentText = document.getElementById("comment-input").value.trim();
-
     try {
 
-        // First, update the task
-        const updatedTask = await updateTask(editingTaskId, updatedData);
+        if (editingTaskId === null) {
 
-        // Find the updated task in our array
-        const index = tasks.findIndex(function(item) {
-            return item.id === editingTaskId;
-        });
+            const task = {
+                title: title,
+                description: desc,
+                priority: priority.toLowerCase(),
+                category: category,
+                due_date: due_date,
+                status: "todo"
+            };
 
-        tasks[index] = updatedTask;
+            const savedTask = await saveTasks(task);
 
-        // Save a new comment only if the user wrote something
-        if (commentText !== "") {
+            tasks.push(savedTask);
 
-            await saveComment(editingTaskId, commentText);
+            taskform.reset();
+            dialog.close();
 
+            renderTasks();
+
+        } else {
+
+            const updatedData = {
+                title: title,
+                description: desc,
+                priority: priority.toLowerCase(),
+                category: category,
+                due_date: due_date
+            };
+
+            const commentText =
+                document.getElementById("comment-input").value.trim();
+
+            const updatedTask = await updateTask(
+                editingTaskId,
+                updatedData
+            );
+
+            const index = tasks.findIndex(function(item) {
+                return item.id === editingTaskId;
+            });
+
+            if (index !== -1) {
+                tasks[index] = updatedTask;
+            }
+
+            if (commentText !== "") {
+                await saveComment(editingTaskId, commentText);
+            }
+
+            renderTasks();
+
+            taskform.reset();
+            dialog.close();
+            editingTaskId = null;
         }
-
-        // Update the board
-        renderTasks();
-
-        // Reset and close the form
-        taskform.reset();
-        dialog.close();
-        editingTaskId = null;
 
     } catch (error) {
 
-        console.error("Error updating task or saving comment:", error);
+        console.error("Error saving task:", error);
 
-        alert("Could not update task or save comment. Please try again.");
+        alert("Could not save task. Please try again.");
 
+    } finally {
+
+        isSavingTask = false;
+
+        saveButton.disabled = false;
+        saveButton.disabled = false;
+        saveButton.classList.remove("is-loading");
+
+        saveButton.textContent = originalButtonText;
     }
 
-}
 });
+
 
 // 8. Open the dialog for adding a new task
 taskbtn.addEventListener("click", function () {
@@ -558,7 +591,7 @@ taskbtn.addEventListener("click", function () {
 
 
 // 9. Close the dialog
-cancelbtn.addEventListener("click", function () {
+cancelButton.addEventListener("click", function () {
     dialog.close();
 });
 
@@ -567,8 +600,11 @@ cancelbtn.addEventListener("click", function () {
 loadTasks();
 
 
-// 11. AI assistant chat
+
+// 11. AI Assistant and Ask Tasks chat
+
 const CHAT_URL = "http://127.0.0.1:8000/api/ai/chat/";
+const ASK_URL = "http://127.0.0.1:8000/api/ai/ask/";
 
 const chatMessages = document.getElementById("chat-messages");
 const chatForm = document.getElementById("chat-form");
@@ -577,60 +613,194 @@ const chatSend = document.getElementById("chat-send");
 const chatStatus = document.getElementById("chat-status");
 const chatError = document.getElementById("chat-error");
 const chatOverlay = document.getElementById("chat-overlay");
+
 const aiAssistantBtn = document.getElementById("ai-assistant-btn");
+const askTasksBtn = document.getElementById("ask-tasks-btn");
 const chatClose = document.getElementById("chat-close");
+const chatTitle = document.getElementById("chat-title");
 
 let conversationId = null;
-const GREETING =
-    "What would you like to name your task? \nYou can also tell me the priority, category and due date.";
 
-function openChat() {
+// Tracks which AI feature is currently being used
+let chatMode = null;
+
+// Remembers which button opened the chat
+let chatTriggerButton = null;
+
+const CREATE_GREETING =
+    "What would you like to name your task?\nYou can also tell me the priority, category and due date.";
+
+const ASK_GREETING =
+    "Ask me anything about your tasks! For example, you can ask which tasks are high priority or what tasks are completed.";
+
+
+// OPEN CHAT
+
+function openChat(mode, triggerButton) {
+
+    // If switching between AI features, start a separate chat
+    if (chatMode !== mode) {
+
+        chatMessages.innerHTML = "";
+
+        conversationId = null;
+
+        chatMode = mode;
+    }
+
+    chatTriggerButton = triggerButton;
+
+    // Change the chat heading and placeholder
+    if (mode === "create") {
+
+        chatTitle.textContent = "AI Assistant";
+
+        chatInput.placeholder = "Describe a task...";
+
+    } else {
+
+        chatTitle.textContent = "Ask Tasks";
+
+        chatInput.placeholder = "Ask about your tasks...";
+    }
 
     chatOverlay.hidden = false;
-        // Greet only when there are no messages yet, so reopening doesn't repeat it
+
+    // Display the appropriate greeting
     if (chatMessages.children.length === 0) {
-        addChatMessage("assistant", GREETING);
+
+        if (mode === "create") {
+            addChatMessage("assistant", CREATE_GREETING);
+        } else {
+            addChatMessage("assistant", ASK_GREETING);
+        }
     }
+
     chatInput.focus();
 }
+
+
+// CLOSE CHAT
 
 function closeChat() {
 
     chatOverlay.hidden = true;
-    aiAssistantBtn.focus();
+
+    if (chatTriggerButton) {
+        chatTriggerButton.focus();
+    }
 }
 
-aiAssistantBtn.addEventListener("click", openChat);
+
+// BUTTON EVENTS
+
+aiAssistantBtn.addEventListener("click", function () {
+
+    openChat("create", aiAssistantBtn);
+
+});
+
+askTasksBtn.addEventListener("click", function () {
+
+    openChat("ask", askTasksBtn);
+
+});
+
 chatClose.addEventListener("click", closeChat);
+
 
 chatOverlay.addEventListener("click", function (event) {
 
     if (event.target === chatOverlay) {
         closeChat();
     }
+
 });
+
 
 document.addEventListener("keydown", function (event) {
 
     if (event.key === "Escape" && !chatOverlay.hidden) {
         closeChat();
     }
+
 });
 
-function addChatMessage(role, text) {
+
+// DISPLAY CHAT MESSAGES
+
+function addChatMessage(role, text, meta) {
 
     const bubble = document.createElement("p");
+
     bubble.className = "chat-bubble chat-" + role;
-    bubble.textContent = text; // server text is never inserted as HTML
+
+    bubble.textContent = text;
+
+    if (meta) {
+
+        const metaLine = document.createElement("span");
+
+        metaLine.className = "chat-meta";
+
+        metaLine.textContent = meta;
+
+        bubble.appendChild(metaLine);
+    }
+
     chatMessages.appendChild(bubble);
+
     chatMessages.scrollTop = chatMessages.scrollHeight;
 }
+
+
+// Describe how an Ask Tasks answer was produced.
+function describeAskResult(data) {
+
+    const parts = [];
+
+    if (data.route === "sql") {
+
+        parts.push("SQL");
+
+    } else if (data.mode === "hybrid") {
+
+        parts.push("RAG · hybrid");
+
+    } else {
+
+        parts.push("RAG · simple");
+    }
+
+    const titles = (data.sources || [])
+        .map(function (source) { return source.title; })
+        .filter(Boolean);
+
+    if (titles.length > 0) {
+
+        parts.push("Sources: " + titles.join(", "));
+    }
+
+    if (typeof data.latency_ms === "number") {
+
+        parts.push(data.latency_ms + " ms");
+    }
+
+    return parts.join(" · ");
+}
+
+
+// DISPLAY ERRORS
 
 function showChatError(text) {
 
     chatError.textContent = text;
+
     chatError.hidden = false;
 }
+
+
+// HANDLE CHAT SUBMISSION
 
 chatForm.addEventListener("submit", async function (event) {
 
@@ -643,52 +813,135 @@ chatForm.addEventListener("submit", async function (event) {
     }
 
     chatError.hidden = true;
+
     addChatMessage("user", message);
 
     chatInput.value = "";
+
     chatInput.disabled = true;
+
     chatSend.disabled = true;
+
     chatStatus.hidden = false;
+
 
     try {
 
-        const body = { message: message };
+        // MODE 1: ASK TASKS (SQL / RAG)
 
-        if (conversationId !== null) {
-            body.conversation_id = conversationId;
-        }
+        if (chatMode === "ask") {
 
-        const response = await fetch(CHAT_URL, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-        });
+            const response = await fetch(ASK_URL, {
 
-        if (response.status === 409) {
-            conversationId = null;
-            showChatError(
-                "This conversation is finished. Send your message again to start a new one."
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    question: message
+                })
+
+            });
+
+
+            const data = await response.json();
+
+            if (!response.ok) {
+
+                showChatError(
+                    data.detail ||
+                    data.question?.[0] ||
+                    "The RAG assistant could not answer."
+                );
+
+                return;
+            }
+
+            // Display the answer and how it was produced
+            addChatMessage(
+                "assistant",
+                data.answer,
+                describeAskResult(data)
             );
-            return;
+
         }
 
-        const data = await response.json();
 
-        if (!response.ok) {
-            showChatError(data.detail || "The assistant could not answer.");
-            return;
-        }
+        // MODE 2: AI ASSISTANT (TASK CREATION)
 
-        conversationId = data.conversation_id;
-        addChatMessage("assistant", data.reply);
+        else if (chatMode === "create") {
 
-        if (data.status === "created") {
-            conversationId = null;
-            await loadTasks();
-            addChatMessage("assistant", GREETING);
+            const body = {
+                message: message
+            };
+
+            if (conversationId !== null) {
+
+                body.conversation_id = conversationId;
+
+            }
+
+
+            const response = await fetch(CHAT_URL, {
+
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify(body)
+
+            });
+
+
+            if (response.status === 409) {
+
+                conversationId = null;
+
+                showChatError(
+                    "This conversation is finished. Send your message again to start a new one."
+                );
+
+                return;
+            }
+
+
+            const data = await response.json();
+
+            if (!response.ok) {
+
+                showChatError(
+                    data.detail || "The assistant could not answer."
+                );
+
+                return;
+            }
+
+
+            conversationId = data.conversation_id;
+
+            addChatMessage("assistant", data.reply);
+
+
+            // If AI created a task, refresh the board
+            if (data.status === "created") {
+
+                conversationId = null;
+
+                await loadTasks();
+
+                addChatMessage("assistant", CREATE_GREETING);
+
+            }
+
         }
 
     } catch (error) {
+
+        console.error("Chat error:", error);
 
         showChatError(
             "Could not reach the assistant. Is the Django server running?"
@@ -697,8 +950,13 @@ chatForm.addEventListener("submit", async function (event) {
     } finally {
 
         chatStatus.hidden = true;
+
         chatInput.disabled = false;
+
         chatSend.disabled = false;
+
         chatInput.focus();
+
     }
+
 });

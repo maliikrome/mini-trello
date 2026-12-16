@@ -12,11 +12,25 @@
 <body>
     <header class="header">
         <h1>Mini Trello</h1>
-        <div class="header-actions">
-            <button id="add-task-btn"> Add Task</button>
-            <button id="ai-assistant-btn" class="ai-btn" data-tooltip="Chat with AI to create a task"
-                aria-haspopup="dialog">AI Assistant</button>
-        </div>
+    <div class="header-actions">
+        <button id="add-task-btn">Add Task</button>
+
+        <button
+            id="ai-assistant-btn"
+            class="ai-btn"
+            data-tooltip="Chat with AI to create a task"
+            aria-haspopup="dialog">
+            AI Assistant
+        </button>
+
+        <button
+            id="ask-tasks-btn"
+            class="ai-btn"
+            data-tooltip="Ask about your tasks"
+            aria-haspopup="dialog">
+            Ask Tasks
+        </button>
+    </div>
 
     </header>
     <dialog id="dialog">
